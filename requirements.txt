@@ -1,0 +1,5 @@
+flask
+groq
+edge-tts
+python-dotenv
+gunicorn

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PersonaStudio — AI Character Authoring Tool</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0f1117; color: #e6edf3; display: flex; height: 100vh; }
+
+    /* Sidebar: Authoring Tool */
+    .sidebar {
+      width: 340px; background: #161b22; padding: 24px;
+      border-right: 1px solid #30363d; display: flex; flex-direction: column; gap: 14px;
+      overflow-y: auto;
+    }
+    .sidebar h2 { font-size: 1.2rem; color: #58a6ff; }
+    .sidebar label { font-size: 0.85rem; color: #8b949e; display: block; margin-bottom: 4px; }
+    .sidebar input, .sidebar textarea, .sidebar select {
+      width: 100%; padding: 10px; border-radius: 8px;
+      border: 1px solid #30363d; background: #0d1117; color: #e6edf3; font-size: 0.9rem;
+    }
+    .sidebar textarea { resize: vertical; min-height: 80px; }
+    .btn {
+      padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; transition: 0.2s;
+    }
+    .btn-primary { background: #238636; color: #fff; }
+    .btn-primary:hover { background: #2ea043; }
+    .btn-secondary { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    .btn-secondary:hover { background: #30363d; }
+
+    /* Main Chat Area */
+    .chat-container { flex: 1; display: flex; flex-direction: column; }
+    .chat-header {
+      padding: 16px 24px; background: #161b22; border-bottom: 1px solid #30363d;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-header .status { font-size: 0.85rem; color: #3fb950; }
+    .messages {
+      flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    .msg {
+      max-width: 72%; padding: 12px 16px; border-radius: 12px; line-height: 1.5; font-size: 0.95rem;
+    }
+    .msg.user { align-self: flex-end; background: #1f6feb; color: #fff; }
+    .msg.model { align-self: flex-start; background: #21262d; border: 1px solid #30363d; }
+
+    .input-bar {
+      padding: 16px 24px; background: #161b22; border-top: 1px solid #30363d;
+      display: flex; gap: 10px;
+    }
+    .input-bar input {
+      flex: 1; padding: 12px; border-radius: 8px; border: 1px solid #30363d;
+      background: #0d1117; color: #fff; font-size: 0.95rem;
+    }
+    .mic-active { background: #da3633 !important; color: #fff !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Character Authoring Panel -->
+  <div class="sidebar">
+    <h2>PersonaStudio</h2>
+    <p style="font-size: 0.8rem; color: #8b949e;">Configure and test AI characters in real time.</p>
+
+    <div>
+      <label>Presets</label>
+      <select id="presetSelect" onchange="loadPreset()">
+        <option value="">-- Custom Character --</option>
+        <option value="mentor">Tech Interview Mentor</option>
+        <option value="pirate">Space Pirate Captain</option>
+        <option value="coach">Fitness & Mindset Coach</option>
+      </select>
+    </div>
+
+    <div>
+      <label>Character Name</label>
+      <input type="text" id="charName" value="Aria" />
+    </div>
+
+    <div>
+      <label>Role / Personality</label>
+      <input type="text" id="charRole" value="Friendly AI Product Designer & Coder" />
+    </div>
+
+    <div>
+      <label>Speaking Tone</label>
+      <input type="text" id="charTone" value="Energetic, witty, concise" />
+    </div>
+
+    <div>
+      <label>Backstory / Instructions</label>
+      <textarea id="charBackstory">Helps developers brainstorm creative AI apps and gives practical advice.</textarea>
+    </div>
+
+    <div>
+      <label>AI Voice (Neural TTS)</label>
+      <select id="voiceSelect">
+        <option value="en-US-AriaNeural">Aria (Female - US)</option>
+        <option value="en-US-GuyNeural">Guy (Male - US)</option>
+        <option value="en-IN-NeerjaNeural">Neerja (Female - Indian)</option>
+        <option value="en-IN-PrabhatNeural">Prabhat (Male - Indian)</option>
+      </select>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <input type="checkbox" id="voiceToggle" style="width: auto;" checked />
+      <label for="voiceToggle" style="margin: 0; color: #e6edf3;">Auto-Speak Replies (TTS)</label>
+    </div>
+
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-primary" style="flex: 1;" onclick="applyCharacter()">Apply & Reset</button>
+      <button class="btn btn-secondary" style="flex: 1;" onclick="saveCustomPreset()">Save to Presets</button>
+    </div>
+  </div>
+
+  <!-- Live Chat Area -->
+  <div class="chat-container">
+    <div class="chat-header">
+      <div>
+        <strong id="activeCharName">Aria</strong>
+        <div class="status" id="activeCharRole">Friendly AI Product Designer & Coder</div>
+      </div>
+      <button class="btn btn-secondary" onclick="stopSpeaking()">Stop Voice</button>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="input-bar">
+      <button class="btn btn-secondary" id="micBtn" onclick="toggleVoiceInput()">Mic</button>
+      <input type="text" id="userInput" placeholder="Type a message or click Mic to speak..." onkeypress="if(event.key==='Enter') sendMessage()" />
+      <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    let chatHistory = [];
+    let currentAudio = null;
+
+    const defaultPresets = {
+      mentor: {
+        name: "Vikram",
+        role: "Senior AI Engineer & Mock Interviewer",
+        tone: "Direct, encouraging, technical",
+        backstory: "Conducts short mock interviews for Python and AI roles and gives instant feedback.",
+        voice: "en-IN-PrabhatNeural"
+      },
+      pirate: {
+        name: "Captain Orion",
+        role: "Sci-Fi Space Pirate",
+        tone: "Bold, humorous, adventurous",
+        backstory: "Captains a starship across galaxies looking for rare quantum artifacts.",
+        voice: "en-US-GuyNeural"
+      },
+      coach: {
+        name: "Coach Rhea",
+        role: "High-Performance Fitness Coach",
+        tone: "Motivating, practical, no-nonsense",
+        backstory: "Designs quick workouts and keeps people consistent with their goals.",
+        voice: "en-IN-NeerjaNeural"
+      }
+    };
+
+    let customPresets = JSON.parse(localStorage.getItem("personaCustomPresets") || "{}");
+
+    function renderPresetDropdown(selectedKey = "") {
+      const select = document.getElementById("presetSelect");
+      select.innerHTML = `<option value="">-- Custom Character --</option>`;
+
+      // Default presets
+      for (const [key, p] of Object.entries(defaultPresets)) {
+        select.innerHTML += `<option value="${key}">${p.name} (${p.role.split(" ")[0]})</option>`;
+      }
+
+      // Saved custom presets
+      for (const [key, p] of Object.entries(customPresets)) {
+        select.innerHTML += `<option value="${key}">★ ${p.name}</option>`;
+      }
+
+      if (selectedKey) select.value = selectedKey;
+    }
+
+    function saveCustomPreset() {
+      const c = getCharacterConfig();
+      c.voice = document.getElementById("voiceSelect").value;
+      const key = "custom_" + c.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+
+      customPresets[key] = c;
+      localStorage.setItem("personaCustomPresets", JSON.stringify(customPresets));
+
+      renderPresetDropdown(key);
+      applyCharacter();
+    }
+
+    function loadPreset() {
+      const key = document.getElementById("presetSelect").value;
+      if (!key) return;
+      const p = defaultPresets[key] || customPresets[key];
+      if (!p) return;
+
+      document.getElementById("charName").value = p.name;
+      document.getElementById("charRole").value = p.role;
+      document.getElementById("charTone").value = p.tone;
+      document.getElementById("charBackstory").value = p.backstory;
+      if (p.voice) document.getElementById("voiceSelect").value = p.voice;
+      applyCharacter();
+    }
+    function getCharacterConfig() {
+      return {
+        name: document.getElementById("charName").value.trim() || "Nova",
+        role: document.getElementById("charRole").value.trim(),
+        tone: document.getElementById("charTone").value.trim(),
+        backstory: document.getElementById("charBackstory").value.trim()
+      };
+    }
+
+    function applyCharacter() {
+      stopSpeaking();
+      const c = getCharacterConfig();
+      chatHistory = [];
+      document.getElementById("messages").innerHTML = "";
+      document.getElementById("activeCharName").innerText = c.name;
+      document.getElementById("activeCharRole").innerText = c.role;
+      appendMessage("model", `Character "${c.name}" loaded! Say hi to start testing.`);
+    }
+
+    function appendMessage(role, text) {
+      const box = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.innerText = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("userInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      appendMessage("user", text);
+      chatHistory.push({ role: "user", text });
+      input.value = "";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ character: getCharacterConfig(), history: chatHistory })
+        });
+        const data = await res.json();
+
+        if (data.reply) {
+          appendMessage("model", data.reply);
+          chatHistory.push({ role: "model", text: data.reply });
+          if (document.getElementById("voiceToggle").checked) speakText(data.reply);
+        } else {
+          appendMessage("model", "Error: " + (data.error || "Something went wrong."));
+        }
+      } catch (err) {
+        appendMessage("model", "Network error. Check if Flask server is running.");
+      }
+    }
+
+    // Neural Text-to-Speech (edge-tts via Flask /api/tts)
+    async function speakText(text) {
+      stopSpeaking();
+      const voice = document.getElementById("voiceSelect").value;
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice })
+        });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudio = new Audio(url);
+        currentAudio.play();
+      } catch (err) {
+        console.error("TTS error:", err);
+      }
+    }
+
+    function stopSpeaking() {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+      }
+    }
+
+    // Speech-to-Text (Mic Input)
+    let recognition = null;
+    function toggleVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Speech recognition Chrome/Edge mein best kaam karta hai.");
+        return;
+      }
+      const btn = document.getElementById("micBtn");
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+        btn.classList.remove("mic-active");
+        return;
+      }
+      recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.onstart = () => btn.classList.add("mic-active");
+      recognition.onend = () => { btn.classList.remove("mic-active"); recognition = null; };
+      recognition.onresult = (event) => {
+        document.getElementById("userInput").value = event.results[0][0].transcript;
+        sendMessage();
+      };
+      recognition.start();
+    }
+
+    // Load initial message
+    applyCharacter();
+  </script>
+</body>
+</html>
